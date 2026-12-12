@@ -127,34 +127,3 @@ Paleidus programą su `--isvestis rezultatai_kNN`, rezultatų kataloge bus sukur
 | `6_palyginimas.png` | CV ir testo `macro-F1` palyginimas |
 | `7_aplinka.txt` | Python ir bibliotekų versijos bei paleidimo sėkla |
 
-## kNN hiperparametrai
-
-GridSearchCV tikrina šias parinktis:
-
-- kaimynų skaičius `k`: 1, 3, 5, 7, 9, 11, 13, 15, 17, 21, 25, 31;
-- svorius: `uniform` arba `distance`;
-- atstumą: Manhattan (`p=1`) arba Euclidean (`p=2`);
-- mastelio keitimą: `passthrough`, Robust, Standard arba MinMax;
-- dydžio požymių logaritminę transformaciją.
-
-Pagrindinė metrika yra `macro-F1`. Taip visos klasės įvertinamos vienodai, neatsižvelgiant tik į objektų skaičių klasėse.
-
-## Šiuo metu sugeneruoti rezultatai
-
-Išsaugotame paleidime geriausias kNN modelis parinktas su:
-
-- `n_neighbors=3`
-- `p=1`
-- `weights=distance`
-- be dydžio požymių logaritminės transformacijos
-- `RobustScaler`
-
-Jo rezultatai:
-
-| Rodiklis | 5 dalių CV | Testas |
-|---|---:|---:|
-| macro-F1 | 0.804492 | 0.809058 |
-| Balanced accuracy | – | 0.809524 |
-| Accuracy | – | 0.809524 |
-
-Pilną informaciją galite peržiūrėti `rezultatai_kNN/6_suvestine.csv` ir `rezultatai_kNN/6_klasiu_rodikliai.csv`.
