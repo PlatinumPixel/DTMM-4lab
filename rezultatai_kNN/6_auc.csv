@@ -1,0 +1,4 @@
+﻿metodas,klase,ROC_AUC,PR_AUC,klases_dalis
+kNN,Bumps,0.879796,0.790942,0.333333
+kNN,K_Scratch,0.996327,0.992552,0.333333
+kNN,Other_Faults,0.874439,0.79002,0.333333

@@ -1,0 +1,3 @@
+﻿metodas,variantas,parametrai,CV_macroF1_vid,CV_SD,test_accuracy,test_macro_F1,test_balanced_accuracy,test_ROC_AUC_macro,test_PR_AUC_macro,mokymo_laikas_s,prognozes_laikas_s
+kNN,pradinis,numatytieji,0.765503,0.0104206,0.8,0.796327,0.8,0.915017,0.84899,0.0171774,0.0109576
+kNN,parinktas,n_neighbors=3; p=1; weights=distance; log=nėra; scaler=RobustScaler,0.804492,0.0048445,0.809524,0.809058,0.809524,0.916854,0.857838,0.011318,0.0085958

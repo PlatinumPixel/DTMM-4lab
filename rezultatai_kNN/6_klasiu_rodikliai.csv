@@ -1,0 +1,7 @@
+﻿metodas,variantas,klase,precision,recall,F1,objektu
+kNN,pradinis,Bumps,0.674419,0.828571,0.74359,70
+kNN,pradinis,K_Scratch,0.971831,0.985714,0.978723,70
+kNN,pradinis,Other_Faults,0.773585,0.585714,0.666667,70
+kNN,parinktas,Bumps,0.701299,0.771429,0.734694,70
+kNN,parinktas,K_Scratch,0.985714,0.985714,0.985714,70
+kNN,parinktas,Other_Faults,0.746032,0.671429,0.706767,70
