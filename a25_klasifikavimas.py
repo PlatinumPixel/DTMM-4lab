@@ -7,8 +7,8 @@ Paleidimas:
     python A25_4_klasifikavimas.py A25.csv
     python A25_4_klasifikavimas.py A25.csv --isvestis rez4
 
-Šiuo metu įgyvendintas tik kNN. Kiti grupės nariai savo metodą prideda
-funkcijoje metodai().
+Įgyvendinti kNN ir atsitiktinis miškas (RF). Kiti grupės nariai savo metodą
+prideda funkcijoje metodai().
 """
 import argparse
 import platform
@@ -23,7 +23,9 @@ import numpy as np
 import pandas as pd
 import sklearn
 from sklearn.base import clone
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
+from sklearn.inspection import permutation_importance
 from sklearn.metrics import (ConfusionMatrixDisplay, accuracy_score, auc,
                              balanced_accuracy_score, classification_report,
                              confusion_matrix, f1_score, precision_recall_curve,
@@ -162,7 +164,29 @@ def metodai():
             "clf__n_neighbors",
         ),
 
-        # ------------------------------------------------ VIETA KITAM NARIUI 1
+        # ------------------------------------------------- atsitiktinis miškas
+        # Medžiai skaido pagal slenksčius, todėl normavimas ir log transformacija
+        # sprendimų nekeičia; grandinėje lieka tik praleistų reikšmių užpildymas.
+        # Pradinis modelis – scikit-learn numatytosios reikšmės
+        # (n_estimators=100, max_features="sqrt", max_depth=None,
+        #  min_samples_leaf=1, criterion="gini").
+        # Medžių skaičius tinklelyje nederinamas: daugiau medžių tik stabilizuoja
+        # balsavimą, todėl paieškoje fiksuojama 500, o pakankamumas tikrinamas
+        # OOB klaidos kreive (3_rf_oob.png).
+        "rf": (
+            "Atsitiktinis miškas",
+            Pipeline([imp(), ("clf", RandomForestClassifier(random_state=SEKLA, n_jobs=1))]),
+            # max_features: sqrt(25)=5, 0.3->7, 0.5->12, 0.7->17, 1.0->25 požymiai
+            # (1.0 – paprastas bagging be atsitiktinės požymių atrankos).
+            {"clf__n_estimators": [500],
+             "clf__max_features": ["sqrt", 0.3, 0.5, 0.7, 1.0],
+             "clf__max_depth": [None, 10],
+             "clf__min_samples_leaf": [1, 3],
+             "clf__criterion": ["gini", "entropy"]},
+            "clf__max_features",
+        ),
+
+        # ------------------------------------------------ VIETA KITAM NARIUI 2
         # 1) Failo viršuje importuokite savo klasifikatorių.
         # 2) Atkomentuokite įrašą ir užpildykite.
         #
@@ -241,6 +265,62 @@ def kreives(y_test, proba, klases, pavadinimas, kelias):
     a2.legend(loc="lower left")
     issaugoti(fig, kelias)
     return eil
+
+
+def rf_papildomi(modelis, res, tinklelis, grafiko_parametras, X_tr, y_tr, X_te, y_te, out, csv):
+    """Atsitiktinio miško papildomi rezultatai.
+
+    1) Kitų hiperparametrų įtaka CV macro-F1 (po vieną grafiką kiekvienam).
+    2) OOB klaida priklausomai nuo medžių skaičiaus parinktais parametrais
+       (tik mokymo imtis).
+    3) Požymių svarba: MDI (iš išmokyto miško, mokymo imtis) ir permutacinė
+       svarba testavimo imtyje (macro-F1 sumažėjimas). Svarba skaičiuojama jau
+       parinktam modeliui ir parametrų pasirinkimui nenaudojama.
+    """
+    for param in tinklelis:
+        if param != grafiko_parametras and len(tinklelis[param]) > 1:
+            braizyti_cv(res, param, "Atsitiktinis miškas",
+                        out / f"3_rf_hiperparametras_{param.replace('clf__', '')}.png")
+
+    # OOB klaida pagal medžių skaičių
+    clf = modelis.named_steps["clf"]
+    Z_tr = modelis.named_steps["imputer"].transform(X_tr)
+    oob_mod = clone(clf).set_params(oob_score=True, warm_start=True, n_jobs=-1)
+    medziai = [25, 50, 75, 100, 150, 200, 300, 400, 500, 700, 1000]
+    oob = []
+    for n in medziai:
+        oob_mod.set_params(n_estimators=n).fit(Z_tr, y_tr)
+        oob.append({"medziu": n, "OOB_tikslumas": oob_mod.oob_score_,
+                    "OOB_klaida": 1 - oob_mod.oob_score_})
+    oob = pd.DataFrame(oob)
+    oob.to_csv(out / "3_rf_oob.csv", **csv)
+    fig, ax = plt.subplots(figsize=(7, 4))
+    ax.plot(oob["medziu"], oob["OOB_klaida"], marker="o")
+    ax.axvline(clf.n_estimators, ls="--", color="grey", lw=.8, label=f"parinkta: {clf.n_estimators}")
+    ax.set(xlabel="Medžių skaičius", ylabel="OOB klaida (1 − tikslumas)",
+           title="Atsitiktinis miškas: OOB klaida mokymo imtyje")
+    ax.legend()
+    ax.grid(alpha=.3)
+    issaugoti(fig, out / "3_rf_oob.png")
+
+    # Požymių svarba
+    perm = permutation_importance(modelis, X_te, y_te, scoring=METRIKA, n_repeats=10,
+                                  random_state=SEKLA, n_jobs=-1)
+    sv = pd.DataFrame({"pozymis": X_tr.columns, "MDI": clf.feature_importances_,
+                       "perm_vid": perm.importances_mean, "perm_SD": perm.importances_std})
+    sv = sv.sort_values("MDI", ascending=False)
+    sv.to_csv(out / "3_rf_pozymiu_svarba.csv", **csv)
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(12, 6.5), sharey=True)
+    y = np.arange(len(sv))[::-1]
+    a1.barh(y, sv["MDI"])
+    a1.set(yticks=y, yticklabels=sv["pozymis"], xlabel="MDI (vidutinis priemaišos sumažėjimas)",
+           title="MDI svarba (mokymo imtis)")
+    a2.barh(y, sv["perm_vid"], xerr=sv["perm_SD"], color="tab:orange", capsize=2)
+    a2.axvline(0, color="k", lw=.6)
+    a2.set(xlabel="macro-F1 sumažėjimas", title="Permutacinė svarba (testavimo imtis, 10 kart.)")
+    for a in (a1, a2):
+        a.grid(axis="x", alpha=.3)
+    issaugoti(fig, out / "3_rf_pozymiu_svarba.png")
 
 
 # ---------------------------------------------------------------- klaidų analizė
@@ -416,9 +496,12 @@ def main():
 
         braizyti_cv(res, grafiko_parametras, pav, out / f"3_{raktas}_hiperparametras.png")
 
-        # VIETA: jei metodui reikia papildomų grafikų (pvz., medžio struktūros ar
-        # požymių svarbos), juos dėkite čia su sąlyga  if raktas == "raktas1":
-        # Išmokytą klasifikatorių pasieksite per modelis.named_steps["clf"].
+        # Metodui specifiniai papildomi rezultatai
+        if raktas == "rf":
+            rf_papildomi(modelis, res, tinklelis, grafiko_parametras,
+                         X_tr, y_tr, X_te, y_te, out, csv)
+        # VIETA: kitų metodų papildomi grafikai dedami čia su sąlyga
+        # if raktas == "raktas2":  (klasifikatorius – modelis.named_steps["clf"]).
 
     # 4. Grupės palyginimas
     suv = pd.DataFrame(suvestine)
